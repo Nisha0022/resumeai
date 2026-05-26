@@ -1,0 +1,488 @@
+{% extends "base.html" %}
+
+{% block title %}
+Results — ResumeAI
+{% endblock %}
+
+{% block tbtitle %}
+<i class="fa-solid fa-chart-bar"></i>&nbsp;Match Results
+{% endblock %}
+
+
+
+{% block content %}
+
+<div class="ph">
+
+  <div>
+
+    <h1 class="ptitle">
+      Match <span class="grad2">Results</span>
+    </h1>
+
+    <p class="psub">
+      Ranked candidates — TF-IDF · Semantic · Skill Analysis
+    </p>
+
+  </div>
+
+  <div class="hc">
+
+    <select
+      id="jobSel"
+      class="fi"
+      style="min-width:240px;max-width:320px"
+    >
+
+      <option value="">
+        — Select a Job —
+      </option>
+
+    </select>
+
+    <button
+      class="btn btn-p"
+      id="runBtn"
+      onclick="triggerMatch()"
+      disabled
+    >
+      <i class="fa-solid fa-play"></i>
+      Run / Refresh
+    </button>
+
+  </div>
+
+</div>
+
+
+
+<div id="jSum" style="display:none" class="card jsc">
+
+  <div class="jsl">
+
+    <div class="jico lg">
+      <i class="fa-solid fa-briefcase"></i>
+    </div>
+
+    <div>
+
+      <div class="jst" id="jST">
+        —
+      </div>
+
+      <div class="jcm" id="jSM"></div>
+
+    </div>
+
+  </div>
+
+  <div class="jss" id="jSS"></div>
+
+</div>
+
+
+
+<div class="lgr">
+
+  <span class="lgi">
+    <span class="ld gn"></span>
+    Strong ≥70%
+  </span>
+
+  <span class="lgi">
+    <span class="ld am"></span>
+    Moderate 50–69%
+  </span>
+
+  <span class="lgi">
+    <span class="ld rd"></span>
+    Weak &lt;50%
+  </span>
+
+</div>
+
+
+
+<div id="rBox" class="card">
+
+  <div class="emp">
+
+    <i class="fa-solid fa-magnifying-glass-chart"></i>
+
+    <p>
+      Select a job and click Run
+    </p>
+
+    <small>
+      Results will appear here
+    </small>
+
+  </div>
+
+</div>
+
+
+
+<div id="cBox" class="card" style="display:none">
+
+  <div class="ch">
+
+    <h2 class="ct">
+      <i class="fa-solid fa-chart-bar"></i>
+      Score Breakdown
+    </h2>
+
+  </div>
+
+  <div class="cw tall">
+
+    <canvas id="bar"></canvas>
+
+  </div>
+
+</div>
+
+{% endblock %}
+
+
+
+{% block xjs %}
+
+<script>
+
+let curJob = null;
+
+let barChart = null;
+
+
+/* =========================
+   LOAD JOBS
+========================= */
+
+async function initPage() {
+
+  try {
+
+    const res = await apiFetch('/api/jobs/');
+
+    console.log('Jobs API:', res);
+
+    const sel = document.getElementById('jobSel');
+
+    sel.innerHTML = `
+      <option value="">
+        — Select a Job —
+      </option>
+    `;
+
+    if (!res || !res.success) {
+
+      showToast('Could not load jobs', 'error');
+
+      return;
+    }
+
+    const jobs = Array.isArray(res.data)
+      ? res.data
+      : [];
+
+    console.log('Parsed jobs:', jobs);
+
+    if (!jobs.length) {
+
+      sel.innerHTML = `
+        <option value="">
+          — No jobs found —
+        </option>
+      `;
+
+      return;
+    }
+
+    jobs.forEach(job => {
+
+      const option = document.createElement('option');
+
+      option.value = job.id;
+
+      option.textContent =
+        job.title +
+        (
+          job.company
+          ? ' — ' + job.company
+          : ''
+        );
+
+      sel.appendChild(option);
+
+    });
+
+    document.getElementById('runBtn').disabled = false;
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Failed to load jobs', 'error');
+  }
+}
+
+
+/* =========================
+   JOB SELECT
+========================= */
+
+document.addEventListener('change', function(e){
+
+  if (e.target.id === 'jobSel') {
+
+    curJob = e.target.value
+      ? parseInt(e.target.value)
+      : null;
+
+    document.getElementById('runBtn').disabled = !curJob;
+  }
+
+});
+
+
+/* =========================
+   RUN MATCHING
+========================= */
+
+async function triggerMatch() {
+
+  if (!curJob) {
+
+    showToast('Select a job first', 'error');
+
+    return;
+  }
+
+  showLoad('Running resume matching...');
+
+  try {
+
+    const res = await apiFetch(
+      '/api/match/run',
+      'POST',
+      {
+        job_id: curJob
+      }
+    );
+
+    hideLoad();
+
+    if (res.success) {
+
+      showToast(res.message, 'success');
+
+      loadResults(curJob);
+
+    } else {
+
+      showToast(
+        res.error || 'Matching failed',
+        'error'
+      );
+    }
+
+  } catch (e) {
+
+    hideLoad();
+
+    console.error(e);
+
+    showToast('Matching failed', 'error');
+  }
+}
+
+
+/* =========================
+   LOAD RESULTS
+========================= */
+
+async function loadResults(jobId) {
+
+  try {
+
+    const res = await apiFetch(
+      '/api/match/results/' + jobId
+    );
+
+    if (!res.success) {
+
+      showToast('Could not load results', 'error');
+
+      return;
+    }
+
+    const job = res.job;
+
+    const data = res.data || [];
+
+    // summary
+    document.getElementById('jSum').style.display = 'flex';
+
+    document.getElementById('jST').textContent =
+      job.title || '—';
+
+    document.getElementById('jSM').innerHTML =
+      `
+      <span>
+        <i class="fa-solid fa-building"></i>
+        ${escHtml(job.company || '')}
+      </span>
+      `;
+
+    // empty
+    if (!data.length) {
+
+      document.getElementById('rBox').innerHTML =
+        `
+        <div class="emp">
+
+          <i class="fa-solid fa-inbox"></i>
+
+          <p>No matching results yet</p>
+
+        </div>
+        `;
+
+      return;
+    }
+
+    // table rows
+    const rows = data.map(m => {
+
+      const sc = scoreCls(m.overall_score);
+
+      return `
+      <tr>
+
+        <td>${m.rank}</td>
+
+        <td>
+
+          <div class="cac">
+
+            <div class="cav">
+              ${initials(m.candidate_name)}
+            </div>
+
+            <div>
+
+              <div class="can">
+                ${escHtml(m.candidate_name)}
+              </div>
+
+              <div class="cae">
+                ${escHtml(m.candidate_email || '')}
+              </div>
+
+            </div>
+
+          </div>
+
+        </td>
+
+        <td>
+
+          <span class="sv2 ${sc}">
+            ${m.overall_score}%
+          </span>
+
+        </td>
+
+        <td>${m.tfidf_score}%</td>
+
+        <td>${m.semantic_score}%</td>
+
+        <td>${m.skill_score}%</td>
+
+        <td>
+
+          <span class="${recCls(m.recommendation)}">
+            ${escHtml(m.recommendation)}
+          </span>
+
+        </td>
+
+      </tr>
+      `;
+
+    }).join('');
+
+    document.getElementById('rBox').innerHTML =
+
+      `
+      <div class="ch">
+
+        <h2 class="ct">
+
+          <i class="fa-solid fa-ranking-star"></i>
+
+          Ranked Candidates
+
+        </h2>
+
+      </div>
+
+      <div class="tw">
+
+        <table class="dt rt">
+
+          <thead>
+
+            <tr>
+
+              <th>#</th>
+
+              <th>Candidate</th>
+
+              <th>Overall</th>
+
+              <th>TF-IDF</th>
+
+              <th>Semantic</th>
+
+              <th>Skills</th>
+
+              <th>Status</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            ${rows}
+
+          </tbody>
+
+        </table>
+
+      </div>
+      `;
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Failed to load results', 'error');
+  }
+}
+
+
+/* =========================
+   START
+========================= */
+
+document.addEventListener(
+  'DOMContentLoaded',
+  initPage
+);
+
+</script>
+
+{% endblock %}

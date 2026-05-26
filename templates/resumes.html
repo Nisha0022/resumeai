@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+{% block title %}Resumes — ResumeAI{% endblock %}
+{% block tbtitle %}
+<i class="fa-solid fa-file-lines"></i>&nbsp;Resumes
+{% endblock %}
+
+{% block content %}
+
+<div class="ph">
+  <div>
+    <h1 class="ptitle">Resume Library</h1>
+    <p class="psub">
+      Upload, manage and inspect candidate resumes
+    </p>
+  </div>
+</div>
+
+<!-- Upload Area -->
+<div class="card ucard" id="dropZone">
+
+  <div class="ui2">
+
+    <div class="uico">
+      <i class="fa-solid fa-cloud-arrow-up"></i>
+    </div>
+
+    <p class="uth">
+      Drag & drop your resume here
+    </p>
+
+    <p class="usb">
+      PDF, DOCX, TXT — max 16 MB
+    </p>
+
+    <div class="udiv">
+      <span>or</span>
+    </div>
+
+    <label class="btn btn-o" for="fileIn">
+      <i class="fa-solid fa-folder-open"></i>
+      Browse Files
+    </label>
+
+    <input
+      type="file"
+      id="fileIn"
+      accept=".pdf,.docx,.txt"
+      style="display:none"
+    />
+
+  </div>
+
+</div>
+
+<!-- Resume List -->
+<div class="sh">
+  <h2 class="stit">
+    Uploaded Resumes
+    <span class="cb" id="rcnt">0</span>
+  </h2>
+</div>
+
+<div id="rGrid" class="rg"></div>
+
+{% endblock %}
+
+
+
+{% block xjs %}
+
+<script>
+
+console.log("✅ Resume page loaded");
+
+
+/* =========================
+   LOAD RESUMES
+========================= */
+
+async function loadResumes() {
+
+  try {
+
+    const res = await apiFetch('/api/resumes/');
+
+    if (!res.success) {
+
+      console.error(res.error);
+
+      showToast('Could not load resumes', 'error');
+
+      return;
+    }
+
+    const list = res.data || [];
+
+    document.getElementById('rcnt').textContent = list.length;
+
+    renderResumes(list);
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Failed to load resumes', 'error');
+  }
+}
+
+
+/* =========================
+   RENDER RESUMES
+========================= */
+
+function renderResumes(list) {
+
+  const grid = document.getElementById('rGrid');
+
+  if (!list.length) {
+
+    grid.innerHTML = `
+      <div class="emp">
+        <i class="fa-solid fa-inbox"></i>
+        <p>No resumes uploaded yet</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  grid.innerHTML = list.map(r => `
+
+    <div class="rc">
+
+      <div class="rav">
+        ${initials(r.candidate_name)}
+      </div>
+
+      <div class="rb">
+
+        <div class="rn">
+          ${escHtml(r.candidate_name)}
+        </div>
+
+        <div class="rm2">
+
+          ${
+            r.email
+            ? `
+              <span>
+                <i class="fa-solid fa-envelope"></i>
+                ${escHtml(r.email)}
+              </span>
+            `
+            : ''
+          }
+
+          <span>
+            <i class="fa-solid fa-calendar"></i>
+            ${r.created_at}
+          </span>
+
+        </div>
+
+      </div>
+
+      <div class="rac">
+
+        <button
+          class="ib"
+          title="View Resume"
+          onclick="viewResume(${r.id})"
+        >
+          <i class="fa-solid fa-eye"></i>
+        </button>
+
+        <button
+          class="ib dd"
+          title="Delete Resume"
+          onclick="deleteResume(${r.id}, '${escHtml(r.candidate_name)}')"
+        >
+          <i class="fa-solid fa-trash"></i>
+        </button>
+
+      </div>
+
+    </div>
+
+  `).join('');
+}
+
+
+/* =========================
+   UPLOAD FILE
+========================= */
+
+async function uploadFile(file) {
+
+  const fd = new FormData();
+
+  fd.append('file', file);
+
+  showLoad(`Uploading ${file.name}...`);
+
+  try {
+
+    const response = await fetch(
+      '/api/resumes/upload',
+      {
+        method: 'POST',
+        body: fd
+      }
+    );
+
+    const data = await response.json();
+
+    if (data.success) {
+
+      showToast(data.message, 'success');
+
+      loadResumes();
+
+    } else {
+
+      showToast(data.error || 'Upload failed', 'error');
+    }
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Upload failed', 'error');
+  }
+
+  hideLoad();
+}
+
+
+/* =========================
+   VIEW RESUME
+========================= */
+
+async function viewResume(id) {
+
+  try {
+
+    const res = await apiFetch('/api/resumes/' + id);
+
+    if (!res.success) {
+
+      showToast('Could not load resume', 'error');
+
+      return;
+    }
+
+    const r = res.data;
+
+    openModal(
+
+      r.candidate_name || 'Resume',
+
+      `
+
+      <div class="dg">
+
+        <div class="dr">
+          <span class="dl2">Candidate</span>
+          <span class="dv2">
+            ${escHtml(r.candidate_name || '—')}
+          </span>
+        </div>
+
+        <div class="dr">
+          <span class="dl2">Email</span>
+          <span class="dv2">
+            ${escHtml(r.email || '—')}
+          </span>
+        </div>
+
+        <div class="dr">
+          <span class="dl2">Phone</span>
+          <span class="dv2">
+            ${escHtml(r.phone || '—')}
+          </span>
+        </div>
+
+        <div class="dr">
+          <span class="dl2">Filename</span>
+          <span class="dv2">
+            ${escHtml(r.filename || '—')}
+          </span>
+        </div>
+
+      </div>
+
+      <div style="margin-top:20px">
+
+        <p class="dl2" style="margin-bottom:10px">
+          Resume Content
+        </p>
+
+        <pre class="cb2"
+style="max-height:400px;overflow:auto;white-space:pre-wrap">
+
+${escHtml(r.raw_text || 'No text extracted')}
+
+        </pre>
+
+      </div>
+
+      `,
+
+      `
+      <button class="btn btn-g" onclick="closeModal()">
+        Close
+      </button>
+      `
+    );
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Failed to open resume', 'error');
+  }
+}
+
+
+/* =========================
+   DELETE RESUME
+========================= */
+
+async function deleteResume(id, name) {
+
+  const ok = confirm(
+    `Delete "${name}" ?`
+  );
+
+  if (!ok) return;
+
+  try {
+
+    const res = await apiFetch(
+      '/api/resumes/' + id,
+      'DELETE'
+    );
+
+    if (res.success) {
+
+      showToast('Resume deleted', 'success');
+
+      loadResumes();
+
+    } else {
+
+      showToast(res.error || 'Delete failed', 'error');
+    }
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast('Delete failed', 'error');
+  }
+}
+
+
+/* =========================
+   DRAG & DROP
+========================= */
+
+document.addEventListener('DOMContentLoaded', () => {
+
+  loadResumes();
+
+  const dz = document.getElementById('dropZone');
+
+  const fileInput = document.getElementById('fileIn');
+
+
+  // DRAG OVER
+  dz.addEventListener('dragover', e => {
+
+    e.preventDefault();
+
+    dz.classList.add('dov');
+  });
+
+
+  // DRAG LEAVE
+  dz.addEventListener('dragleave', () => {
+
+    dz.classList.remove('dov');
+  });
+
+
+  // DROP
+  dz.addEventListener('drop', e => {
+
+    e.preventDefault();
+
+    dz.classList.remove('dov');
+
+    if (e.dataTransfer.files.length) {
+
+      uploadFile(
+        e.dataTransfer.files[0]
+      );
+    }
+  });
+
+
+  // FILE SELECT
+  fileInput.addEventListener('change', () => {
+
+    if (fileInput.files.length) {
+
+      uploadFile(
+        fileInput.files[0]
+      );
+    }
+  });
+
+});
+
+</script>
+
+{% endblock %}

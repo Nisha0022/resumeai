@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Jobs — ResumeAI{% endblock %}
+{% block tbtitle %}<i class="fa-solid fa-briefcase"></i>&nbsp;Job Descriptions{% endblock %}
+
+{% block content %}
+<div class="ph">
+  <div><h1 class="ptitle">Job Library</h1><p class="psub">Add and manage job descriptions for matching</p></div>
+  <button class="btn btn-p" onclick="showJForm()"><i class="fa-solid fa-plus"></i> Add Job</button>
+</div>
+
+<!-- Add / Edit Job Form -->
+<div class="card" id="jForm" style="display:none">
+  <div class="ch">
+    <h2 class="ct" id="formTitle"><i class="fa-solid fa-pen-to-square"></i> New Job Description</h2>
+    <button class="ib" onclick="hideJForm()"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <input type="hidden" id="editJobId">
+  <div class="fr">
+    <div class="fg"><label class="fl">Job Title *</label><input id="jTitle" type="text" class="fi" placeholder="e.g. Cyber Security Engineer"/></div>
+    <div class="fg"><label class="fl">Company</label><input id="jCo" type="text" class="fi" placeholder="e.g. Amanta Technology"/></div>
+  </div>
+  <div class="fg">
+    <label class="fl">Job Description *</label>
+    <textarea id="jDesc" class="fi fta" rows="12" placeholder="Paste complete job description here..."></textarea>
+  </div>
+  <div class="fa2">
+    <button class="btn btn-g" onclick="hideJForm()">Cancel</button>
+    <button class="btn btn-p" onclick="submitJob()"><i class="fa-solid fa-save"></i> Save Job</button>
+  </div>
+</div>
+
+<!-- Job List -->
+<div class="sh">
+  <h2 class="stit">Jobs <span class="cb" id="jcnt">0</span></h2>
+</div>
+<div id="jList" class="jl"></div>
+{% endblock %}
+
+{% block xjs %}
+<script>
+var allJ = [];
+
+async function loadJobs() {
+  const res = await apiFetch('/api/jobs/');
+  if (!res.success) return showToast(res.error, 'error');
+  
+  allJ = res.data || [];
+  document.getElementById('jcnt').textContent = allJ.length;
+
+  const container = document.getElementById('jList');
+  if (!allJ.length) {
+    container.innerHTML = '<div class="emp"><i class="fa-solid fa-briefcase"></i><p>No jobs yet</p></div>';
+    return;
+  }
+
+  container.innerHTML = allJ.map(j => `
+    <div class="jc2" data-id="${j.id}">
+      <div class="jcl">
+        <div class="jico"><i class="fa-solid fa-briefcase"></i></div>
+        <div class="jci">
+          <div class="jct">${escHtml(j.title)}</div>
+          <div class="jcm">${escHtml(j.company || '')}</div>
+        </div>
+      </div>
+      <div class="jca">
+        <button class="ib" onclick="viewJob(${j.id})" title="View"><i class="fa-solid fa-eye"></i></button>
+        <button class="ib ed" onclick="editJob(${j.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+      </div>
+    </div>
+  `).join('');
+}
+
+// View Job (Full Description)
+async function viewJob(id) {
+  const res = await apiFetch('/api/jobs/' + id);
+  if (!res.success) return showToast('Failed to load job', 'error');
+  
+  const j = res.data;
+  openModal(
+    escHtml(j.title),
+    `<div class="dg">
+      <div class="dr"><span class="dl2">Company</span><span class="dv2">${escHtml(j.company || '—')}</span></div>
+      <div class="dr"><span class="dl2">Type</span><span class="dv2">${escHtml(j.job_type || '—')}</span></div>
+      <div class="dr"><span class="dl2">Experience</span><span class="dv2">${escHtml(j.experience_required || '—')}</span></div>
+    </div>
+    <div style="margin-top:16px">
+      <p class="dl2" style="margin-bottom:8px">Full Job Description</p>
+      <pre class="cb2">${escHtml(j.raw_text || j.text_preview)}</pre>
+    </div>`,
+    `<button class="btn btn-g" onclick="closeModal()">Close</button>
+     <button class="btn btn-t" onclick="editJob(${j.id});closeModal()">Edit Job</button>`
+  );
+}
+
+// Edit Job
+async function editJob(id) {
+  const res = await apiFetch('/api/jobs/' + id);
+  if (!res.success) return;
+  
+  const j = res.data;
+  document.getElementById('editJobId').value = j.id;
+  document.getElementById('formTitle').innerHTML = `<i class="fa-solid fa-pen"></i> Edit Job`;
+  document.getElementById('jTitle').value = j.title || '';
+  document.getElementById('jCo').value = j.company || '';
+  document.getElementById('jDesc').value = j.raw_text || '';
+  
+  showJForm();
+}
+
+function showJForm() {
+  document.getElementById('jForm').style.display = 'block';
+}
+function hideJForm() {
+  document.getElementById('jForm').style.display = 'none';
+  document.getElementById('editJobId').value = '';
+  document.getElementById('formTitle').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> New Job Description`;
+}
+
+async function submitJob() {
+  const id = document.getElementById('editJobId').value;
+  const title = document.getElementById('jTitle').value.trim();
+  const desc = document.getElementById('jDesc').value.trim();
+
+  if (!title || !desc) return showToast('Title and description are required', 'error');
+
+  showLoad(id ? 'Updating job...' : 'Creating job...');
+  
+  const url = id ? `/api/jobs/${id}` : '/api/jobs/';
+  const method = id ? 'PUT' : 'POST';
+  
+  const res = await apiFetch(url, method, {
+    title: title,
+    description: desc,
+    company: document.getElementById('jCo').value.trim()
+  });
+  
+  hideLoad();
+
+  if (res.success) {
+    showToast(res.message, 'success');
+    hideJForm();
+    loadJobs();
+  } else {
+    showToast(res.error || 'Failed to save', 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadJobs);
+</script>
+{% endblock %}

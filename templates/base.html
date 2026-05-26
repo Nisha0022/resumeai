@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{% block title %}ResumeAI{% endblock %}</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/style.css') }}"/>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash" class="splash">
+  <div class="sp-orbs"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+  <div class="sp-body">
+    <div class="sp-logo-wrap">
+      <div class="sp-ring r1"></div><div class="sp-ring r2"></div><div class="sp-ring r3"></div>
+      <div class="sp-icon"><i class="fa-solid fa-brain"></i></div>
+    </div>
+    <h1 class="sp-title">Resume<span>AI</span></h1>
+    <p class="sp-sub">Intelligent Resume Screening · Powered by NLP</p>
+    <div class="sp-bar-wrap">
+      <div class="sp-bar"><div id="spFill" class="sp-fill"></div></div>
+      <span id="spPct" class="sp-pct">0%</span>
+    </div>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-brand">
+    <div class="sb-logo"><i class="fa-solid fa-brain"></i></div>
+    <div><span class="sb-name">Resume<span class="grad">AI</span></span><span class="sb-tag">Smart Matcher</span></div>
+  </div>
+  <nav class="sb-nav">
+    <a href="/"        class="ni {% if page=='dashboard' %}active{% endif %}"><i class="fa-solid fa-gauge-high"></i><span>Dashboard</span></a>
+    <a href="/resumes" class="ni {% if page=='resumes'   %}active{% endif %}"><i class="fa-solid fa-file-lines"></i><span>Resumes</span></a>
+    <a href="/jobs"    class="ni {% if page=='jobs'       %}active{% endif %}"><i class="fa-solid fa-briefcase"></i><span>Job Descriptions</span></a>
+    <a href="/results" class="ni {% if page=='results'   %}active{% endif %}"><i class="fa-solid fa-chart-bar"></i><span>Match Results</span></a>
+  </nav>
+  <div class="sb-foot"><div class="algo-badge"><i class="fa-solid fa-microchip"></i>TF-IDF · Semantic · NLP</div></div>
+</aside>
+
+<!-- MAIN -->
+<div class="mw">
+  <header class="topbar">
+    <button class="tog" id="tog"><i class="fa-solid fa-bars"></i></button>
+    <div class="tb-title">{% block tbtitle %}{% endblock %}</div>
+    <div class="tb-r"><span class="s-pill"><span class="s-dot"></span>System Online</span></div>
+  </header>
+  <main class="content">{% block content %}{% endblock %}</main>
+</div>
+
+<!-- TOAST -->
+<div id="toastBox" class="toast-box"></div>
+
+<!-- MODAL -->
+<div id="modal" class="mo" style="display:none">
+  <div class="mo-box">
+    <div class="mo-head"><h3 id="moTitle"></h3><button onclick="closeModal()" class="mo-x"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="mo-body" id="moBody"></div>
+    <div class="mo-foot" id="moFoot"></div>
+  </div>
+</div>
+
+<!-- LOADER -->
+<div id="loader" class="loader-ov" style="display:none">
+  <div class="loader-card">
+    <div class="lr"><div></div><div></div><div></div></div>
+    <p id="loaderTxt">Processing…</p>
+  </div>
+</div>
+
+<script src="{{ url_for('static',filename='js/main.js') }}"></script>
+{% block xjs %}{% endblock %}
+</body>
+</html>
